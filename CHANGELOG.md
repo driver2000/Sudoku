@@ -20,7 +20,6 @@ Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 - Programma riscritto in C++26 (`std::array`, `<random>`, `std::print`, `<chrono>`/`<thread>`), senza `new`/`delete` né `system()`.
 - La generazione casuale produce Sudoku con soluzione unica.
 - L'animazione iniziale ridisegna lo schermo sul posto, senza flicker.
-- Il branch principale è stato rinominato da `master` a `main`.
 - Metodi interni della classe `Sudoku` rinominati in inglese: `search`, `fill`, `fix`.
 - Quasi tutti i commenti originali rimossi; fine riga LF.
 
