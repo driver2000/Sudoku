@@ -45,4 +45,15 @@ Le partite si salvano nella cartella corrente come `<nome>.su`. Il nome può con
 Il file ha due righe di 81 cifre: prima i numeri fissi, poi la griglia corrente (`0` per le caselle vuote).
 I vecchi file di una sola riga si caricano ancora.
 
+## Sviluppo
+
+Il branch principale è `main` (in precedenza `master`): chi ha un clone vecchio può aggiornarlo con
+
+```sh
+git branch -m master main
+git fetch origin
+git branch -u origin/main main
+git remote set-head origin -a
+```
+
 La documentazione originale è in `doc/sudoku.pdf`.
