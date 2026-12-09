@@ -294,6 +294,8 @@ bool apri(const std::string &path, bool animazione)
 int main()
 {
     std::mt19937 rng{std::random_device{}()};
+    std::print("\033[40;97m"); // come "color F" dell'originale: testo bianco brillante su nero
+    std::atexit([] { std::print("\033[0m"); std::fflush(stdout); });
     print();
     for (;;)
     {
