@@ -12,13 +12,16 @@ Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 - Logo, griglia, menu, barra di avanzamento e messaggi centrati sulla larghezza del terminale.
 - Riconoscimento della vittoria quando la griglia è completa e corretta.
 - Formato di salvataggio a due righe (numeri fissi, poi griglia corrente); i vecchi file di una riga si caricano ancora.
+- `terminal.h`: larghezza del terminale e stampa centrata dei blocchi di testo.
+- Commenti brevi sui pezzi chiave (solver, generatore, formato dei file, centratura).
 - `CHANGELOG.md`; `README` diventa `README.md`.
 
 ### Modificato
 - Programma riscritto in C++26 (`std::array`, `<random>`, `std::print`, `<chrono>`/`<thread>`), senza `new`/`delete` né `system()`.
 - La generazione casuale produce Sudoku con soluzione unica.
 - L'animazione iniziale ridisegna lo schermo sul posto, senza flicker.
-- Quasi tutti i commenti rimossi; fine riga LF.
+- Metodi interni della classe `Sudoku` rinominati in inglese: `search`, `fill`, `fix`.
+- Quasi tutti i commenti originali rimossi; fine riga LF.
 
 ### Corretto
 - Il programma non compilava più (`system("cls")`, `system("pause")`, `system("color F")`, header mancanti).
