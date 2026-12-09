@@ -2,10 +2,14 @@
 #define SUDOKU_H
 #include <algorithm>
 #include <array>
+#include <format>
 #include <numeric>
 #include <print>
 #include <random>
 #include <string>
+#include <utility>
+#include <vector>
+#include "terminale.h"
 
 class Sudoku
 {
@@ -145,34 +149,39 @@ public:
                                                 " SS  U  U D  D O  O KK   U  U",
                                                 "   S U  U D  D O  O K K  U  U",
                                                 "SSS   UU  DDD   OO  K  K  UU "};
-        std::print("\033[2J\033[H\n");
+        std::vector<std::string> righe;
         for (const char *riga : logo)
-            std::println("\t\t      {}", riga);
-        if (soloLogo)
-            return;
-        std::println("\n\t\t\t  1 2 3   4 5 6   7 8 9  ");
-        std::println("\n\t\t\t-------------------------");
-        for (int i = 0; i < 9; i++)
+            righe.push_back(std::string("\t\t      ") + riga);
+        if (!soloLogo)
         {
-            std::print("\t\t     {}  | ", i + 1);
-            for (int j = 0; j < 9; j++)
+            righe.push_back("");
+            righe.push_back("\t\t\t  1 2 3   4 5 6   7 8 9  ");
+            righe.push_back("");
+            righe.push_back("\t\t\t-------------------------");
+            for (int i = 0; i < 9; i++)
             {
-                const short n = griglia[i * 9 + j];
-                if (n == 0)
-                    std::print("  ");
-                else if (fissi[i * 9 + j])
-                    std::print("\033[1;34m{}\033[22;39m ", n);
-                else
-                    std::print("\033[32m{}\033[39m ", n);
-                if ((j + 1) % 3 == 0)
-                    std::print("| ");
+                std::string r = std::format("\t\t     {}  | ", i + 1);
+                for (int j = 0; j < 9; j++)
+                {
+                    const short n = griglia[i * 9 + j];
+                    if (n == 0)
+                        r += "  ";
+                    else if (fissi[i * 9 + j])
+                        r += std::format("\033[1;34m{}\033[22;39m ", n);
+                    else
+                        r += std::format("\033[32m{}\033[39m ", n);
+                    if ((j + 1) % 3 == 0)
+                        r += "| ";
+                }
+                righe.push_back(r);
+                if ((i + 1) % 3 == 0 && i < 8)
+                    righe.push_back("\t\t\t|-----------------------|");
+                else if (i == 8)
+                    righe.push_back("\t\t\t-------------------------");
             }
-            std::println("");
-            if ((i + 1) % 3 == 0 && i < 8)
-                std::println("\t\t\t|-----------------------|");
-            else if (i == 8)
-                std::println("\t\t\t-------------------------");
         }
+        std::print("\033[2J\033[H\n");
+        stampaBlocco(std::move(righe));
     }
 
     std::string toString(bool soloFissi) const

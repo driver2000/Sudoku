@@ -3,7 +3,7 @@ CXXFLAGS ?= -std=c++26 -O2 -Wall -Wextra -Wpedantic -Werror
 
 all: target/sudoku
 
-target/sudoku: sudoku.cpp sudoku.h progressbar.h
+target/sudoku: sudoku.cpp sudoku.h terminale.h progressbar.h
 	mkdir -p target
 	$(CXX) $(CXXFLAGS) -o $@ sudoku.cpp
 
