@@ -1,3 +1,18 @@
-Il file "sudoku.su" è fondamentale per l'esecuzione del programma
+Il file "sudoku.su" Ã¨ fondamentale per l'esecuzione del programma
 
 Vedere documentazione pag. 31 per maggiori chiarimenti!
+
+Compilazione ed esecuzione (Docker)
+
+    docker build -t sudoku .
+    docker run -it --rm -v sudoku-partite:/sudoku sudoku
+
+Architettura del compilatore (-march): di default x86-64 su amd64 e armv8-a su arm64.
+Per sceglierne un'altra:
+
+    docker build --build-arg MARCH=<valore> -t sudoku .
+
+ad esempio MARCH=native per una build ottimizzata per la macchina che compila.
+
+Formato delle partite salvate: <nome>.su, due righe di 81 cifre (prima i numeri
+fissi, poi la griglia corrente). I vecchi file di una riga si caricano ancora.
