@@ -9,7 +9,7 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "terminale.h"
+#include "terminal.h"
 
 // Griglia 9x9 in ordine per righe (indice i*9+j, 0 = vuota); `fissi` segna le caselle del puzzle,
 // che il giocatore non puo' cancellare.
@@ -20,7 +20,7 @@ class Sudoku
 
     // Backtracking semplice sulla prima casella vuota. Conta le soluzioni complete in `trovate`;
     // a `limite` ritorna true lasciando la griglia riempita, altrimenti la griglia torna com'era.
-    bool cerca(int &trovate, int limite)
+    bool search(int &trovate, int limite)
     {
         const auto it = std::ranges::find(griglia, 0);
         if (it == griglia.end())
@@ -30,15 +30,15 @@ class Sudoku
             if (checkRules(k, pos / 9, pos % 9))
             {
                 griglia[pos] = k;
-                if (cerca(trovate, limite))
+                if (search(trovate, limite))
                     return true;
                 griglia[pos] = 0;
             }
         return false;
     }
 
-    // Come cerca, ma con i candidati in ordine casuale: produce una griglia completa diversa a ogni partita.
-    bool riempi(std::mt19937 &rng)
+    // Come search, ma con i candidati in ordine casuale: produce una griglia completa diversa a ogni partita.
+    bool fill(std::mt19937 &rng)
     {
         const auto it = std::ranges::find(griglia, 0);
         if (it == griglia.end())
@@ -51,7 +51,7 @@ class Sudoku
             if (checkRules(k, pos / 9, pos % 9))
             {
                 griglia[pos] = k;
-                if (riempi(rng))
+                if (fill(rng))
                     return true;
                 griglia[pos] = 0;
             }
@@ -64,7 +64,7 @@ public:
     bool isFixed(int i, int j) const { return fissi[i * 9 + j]; }
 
     // Da chiamare quando il puzzle e' definito: tutte le caselle non vuote diventano fisse.
-    void fissa()
+    void fix()
     {
         for (int p = 0; p < 81; p++)
             fissi[p] = griglia[p] != 0;
@@ -117,7 +117,7 @@ public:
         if (!valida())
             return false;
         int trovate = 0;
-        return cerca(trovate, 1);
+        return search(trovate, 1);
     }
 
     // Conta le soluzioni su una copia, fermandosi a `limite`: con limite 2 si sa se la soluzione e' unica.
@@ -127,7 +127,7 @@ public:
             return 0;
         Sudoku copia = *this;
         int trovate = 0;
-        copia.cerca(trovate, limite);
+        copia.search(trovate, limite);
         return trovate;
     }
 
@@ -136,7 +136,7 @@ public:
     void sudokuRand(std::mt19937 &rng)
     {
         griglia.fill(0);
-        riempi(rng);
+        fill(rng);
         int zeri = 50 + static_cast<int>(rng() % 10);
         std::array<int, 81> indici;
         std::iota(indici.begin(), indici.end(), 0);
@@ -152,7 +152,7 @@ public:
             else
                 griglia[p] = salvato;
         }
-        fissa();
+        fix();
     }
 
     // Pulisce lo schermo e stampa logo e griglia come un unico blocco centrato; con soloLogo, solo il logo (menu).

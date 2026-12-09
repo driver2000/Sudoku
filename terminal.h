@@ -1,5 +1,5 @@
-#ifndef TERMINALE_H
-#define TERMINALE_H
+#ifndef TERMINAL_H
+#define TERMINAL_H
 #include <algorithm>
 #include <climits>
 #include <print>

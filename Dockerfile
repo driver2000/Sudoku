@@ -3,7 +3,7 @@ ARG TARGETARCH
 ARG MARCH
 RUN apt-get update && apt-get install -y --no-install-recommends g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-COPY sudoku.cpp sudoku.h terminale.h progressbar.h ./
+COPY sudoku.cpp sudoku.h terminal.h progressbar.h ./
 RUN set -eu; \
     if [ -z "${MARCH:-}" ]; then \
       case "${TARGETARCH:-}" in \

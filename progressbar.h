@@ -5,7 +5,7 @@
 #include <print>
 #include <string>
 #include <thread>
-#include "terminale.h"
+#include "terminal.h"
 
 // Barra da 40 caselle con uno spinner in testa, centrata. Ridisegna la stessa riga con \r e svuota stdout
 // a ogni frame: con il buffer a righe altrimenti non si vedrebbe l'animazione.

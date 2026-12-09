@@ -93,7 +93,7 @@ Sudoku daCifre(std::string_view cifre)
     Sudoku s;
     for (int p = 0; p < 81; p++)
         s.setNumber(p / 9, p % 9, static_cast<short>(cifre[p] - '0'));
-    s.fissa();
+    s.fix();
     return s;
 }
 
@@ -284,7 +284,7 @@ std::optional<Sudoku> inputSudoku()
         }
         std::println("la  riga {} e' stata completata", r + 1);
     }
-    s.fissa();
+    s.fix();
     if (!s.valida() || s.contaSoluzioni(1) == 0)
     {
         std::println("{}", centra("Sudoku non valido: nessuna soluzione"));
