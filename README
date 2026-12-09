@@ -5,8 +5,10 @@ Vedere documentazione pag. 31 per maggiori chiarimenti!
 Compilazione
 
     make            compila con il g++ locale (serve il supporto a C++26 e <print>, g++ 14 o successivo)
-    make docker     compila in Docker (g++ 14, Debian trixie) e produce ./sudoku, un binario Linux statico
-    make clean
+    make docker     compila in Docker (g++ 14, Debian trixie), binario Linux statico
+    make clean      elimina la cartella target
+
+Il binario viene creato in target/sudoku.
 
 Architettura del compilatore (-march) per make docker: di default x86-64 su amd64 e armv8-a su arm64.
 Per sceglierne un'altra:
@@ -15,7 +17,7 @@ Per sceglierne un'altra:
 
 ad esempio MARCH=native per una build ottimizzata per la macchina che compila.
 
-Esecuzione: ./sudoku dalla cartella che contiene sudoku.su.
+Esecuzione: ./target/sudoku dalla cartella che contiene sudoku.su.
 
 Formato delle partite salvate: <nome>.su, due righe di 81 cifre (prima i numeri
 fissi, poi la griglia corrente). I vecchi file di una riga si caricano ancora.

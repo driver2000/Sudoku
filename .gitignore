@@ -1,1 +1,36 @@
-sudoku
+# output di compilazione
+target/
+
+# oggetti, librerie ed eseguibili
+*.o
+*.obj
+*.d
+*.gch
+*.pch
+*.slo
+*.lo
+*.la
+*.lai
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.app
+*.dSYM/
+
+# moduli C++
+*.mod
+*.smod
+*.pcm
+
+# strumenti e IDE
+compile_commands.json
+.cache/
+.clangd/
+.vscode/
+.idea/
+.DS_Store
