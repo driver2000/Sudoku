@@ -1,371 +1,348 @@
-#include <iostream>
+#include <algorithm>
+#include <charconv>
+#include <chrono>
+#include <cstdio>
+#include <cctype>
+#include <cstdlib>
+#include <format>
 #include <fstream>
+#include <iostream>
+#include <optional>
+#include <print>
+#include <random>
 #include <string>
-#include "sudoku.h"
-//Contiene la function per l'animazione della progressbar
+#include <string_view>
+#include <thread>
+#include <utility>
 #include "progressbar.h"
+#include "sudoku.h"
 
-using namespace std;
+using namespace std::chrono_literals;
 
-void print();
-short menu();
-void menu1(Sudoku **);
-void inputSudoku(Sudoku **);
-void insertNum(Sudoku **);
-void delNum(Sudoku **);
-void loadSudoku(vector<short> &, bool flag=false);
-void saveSudoku(Sudoku **);
+enum class Esito { ok, assente, invalido };
+
+constexpr std::string_view predefinito = "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
+
+void attendi(std::chrono::milliseconds ms) { std::this_thread::sleep_for(ms); }
+
+// Unico punto di lettura: svuota stdout prima (std::print e std::cin non sono sincronizzati)
+// ed esce se l'input finisce, cosi' non ci sono cicli infiniti.
+std::string leggiRiga()
+{
+    std::fflush(stdout);
+    std::string s;
+    if (!std::getline(std::cin, s))
+    {
+        std::println("\n{}", centra("Grazie per aver giocato !!! ;-)"));
+        std::exit(0); // senza input non si puo' continuare
+    }
+    if (!s.empty() && s.back() == '\r')
+        s.pop_back();
+    return s;
+}
+
+// Rilegge finche' la riga e' interamente un intero in [min, max].
+int leggiNumero(const std::string &prompt, int min, int max, const std::string &errore)
+{
+    for (;;)
+    {
+        std::print("{}", prompt);
+        std::string s = leggiRiga();
+        const auto b = s.find_first_not_of(" \t");
+        const auto e = s.find_last_not_of(" \t");
+        if (b != std::string::npos)
+        {
+            const char *inizio = s.data() + b, *fine = s.data() + e + 1;
+            int v = 0;
+            const auto [p, ec] = std::from_chars(inizio, fine, v);
+            if (ec == std::errc{} && p == fine && v >= min && v <= max)
+                return v;
+        }
+        std::println("{}", errore);
+    }
+}
+
+// Il nome diventa un percorso di file: solo lettere, numeri, _ e - (niente / o ..).
+std::string leggiNome(const std::string &prompt)
+{
+    for (;;)
+    {
+        std::print("{}", prompt);
+        std::string s = leggiRiga();
+        const bool ok = !s.empty() && s.size() <= 32 &&
+                        std::ranges::all_of(s, [](unsigned char c) { return std::isalnum(c) || c == '_' || c == '-'; });
+        if (ok)
+            return s;
+        std::println("Nome non valido: usa lettere, numeri, _ e - (max 32)");
+    }
+}
+
+void pausa()
+{
+    std::println("{}", centra("Premere INVIO per continuare..."));
+    leggiRiga();
+}
+
+bool soloCifre(std::string_view s)
+{
+    return s.size() == 81 && std::ranges::all_of(s, [](char c) { return c >= '0' && c <= '9'; });
+}
+
+Sudoku daCifre(std::string_view cifre)
+{
+    Sudoku s;
+    for (int p = 0; p < 81; p++)
+        s.setNumber(p / 9, p % 9, static_cast<short>(cifre[p] - '0'));
+    s.fix();
+    return s;
+}
+
+// Una riga: puzzle da giocare. Due righe: numeri fissi e griglia corrente, e ogni numero fisso deve
+// coincidere con la griglia. Il chiamante distingue file assente da file non valido.
+std::pair<Esito, Sudoku> caricaFile(const std::string &path)
+{
+    std::ifstream file(path);
+    if (!file.is_open())
+        return {Esito::assente, {}};
+    std::string righe[2], riga;
+    int n = 0;
+    while (n < 2 && std::getline(file, riga))
+    {
+        std::erase_if(riga, [](char c) { return c == '\r' || c == ' ' || c == '\t'; });
+        if (!riga.empty())
+            righe[n++] = riga;
+    }
+    if (n == 0 || !soloCifre(righe[0]) || (n == 2 && !soloCifre(righe[1])))
+        return {Esito::invalido, {}};
+    Sudoku s = daCifre(righe[0]);
+    for (int p = 0; p < 81; p++)
+    {
+        if (n == 2 && righe[0][p] != '0' && righe[0][p] != righe[1][p])
+            return {Esito::invalido, {}};
+        if (n == 2)
+            s.setNumber(p / 9, p % 9, static_cast<short>(righe[1][p] - '0'));
+    }
+    return {Esito::ok, s};
+}
+
+// Formato a due righe, lo stesso che legge caricaFile.
+bool salvaFile(const Sudoku &s, const std::string &path)
+{
+    std::ofstream file(path, std::ios::trunc);
+    file << s.toString(true) << '\n' << s.toString(false) << '\n';
+    return file.good();
+}
+
+// Splash: il logo scompare da sinistra ridisegnando sul posto (cursore a casa, senza clear a ogni frame) per non sfarfallare.
+void print()
+{
+    static constexpr std::string_view s[7] = {" SSSS U   U DDD    OOO  K    K U   U",
+                                              "S     U   U D  D  O   O K   K  U   U",
+                                              "S     U   U D   D O   O K  K   U   U",
+                                              " SSS  U   U D   D O   O KKK    U   U",
+                                              "    S U   U D   D O   O K  K   U   U",
+                                              "    S U   U D  D  O   O K   K  U   U",
+                                              "SSSS   UUU  DDD    OOO  K    K  UUU "};
+    const std::string m(margine(static_cast<int>(s[0].size())), ' ');
+    auto quadro = [&](std::size_t k) {
+        std::string q = "\033[H\n";
+        for (auto riga : s)
+            q += std::format("{}{}{}\n", m, std::string(k, ' '), riga.substr(k));
+        std::print("{}", q);
+        std::fflush(stdout);
+    };
+    std::print("\033[2J\033[?25l");
+    quadro(0);
+    attendi(750ms);
+    for (std::size_t k = 1; k < s[0].size(); k++)
+    {
+        quadro(k);
+        attendi(30ms);
+    }
+    std::print("\033[2J\033[H\033[?25h");
+}
+
+const std::string sceltaErrata = "Rivedi il menu', hai effettuato una scelta errata";
+
+int menu()
+{
+    Sudoku{}.viewSudoku(true);
+    const int off = stampaBlocco({"", "", "",
+                                  cornice("\t        * * * * * * * M * E * N * U * * * * * * *   "),
+                                  cornice("\t       *   1 - Gioca con Sudoku predefinito      *  "),
+                                  cornice("\t      *   2 - Gioca Sudoku generato casualmente   * "),
+                                  cornice("\t     *   3 - Gioca con un Sudoku creato da te      *"),
+                                  cornice("\t      *   4 - Carica Sudoku salvato               * "),
+                                  cornice("\t       *   0 - Alla prossima :-)                 *  "),
+                                  cornice("\t        * * * * * * * * * * * * * * * * * * * * *   ")});
+    // 29 e' la colonna originale del prompt: `off` la sposta insieme alla cornice centrata.
+    return leggiNumero(std::string(std::max(0, 29 + off), ' ') + "Scegli : ", 0, 4, sceltaErrata);
+}
+
+void menu1(Sudoku &s)
+{
+    // Stato a inizio partita, a cui torna "Riavvia".
+    const Sudoku iniziale = s;
+    const std::string erroreCifra = "Attento, devi inserire un numero fra 1 e 9";
+    for (;;)
+    {
+        s.viewSudoku();
+        const int off = stampaBlocco({cornice("\t\t   **** P * A * R * T * I * T * A **** "),
+                                      cornice("\t\t  *   1 - Inserisci numero            *"),
+                                      cornice("\t\t  *   2 - Cancella numero             *"),
+                                      cornice("\t\t  *   3 - Riavvia Sudoku              *"),
+                                      cornice("\t\t  *   4 - Soluzione                   *"),
+                                      cornice("\t\t  *   5 - Salva Sudoku                *"),
+                                      cornice("\t\t  *   0 - ..torna al menu' principale *"),
+                                      cornice("\t\t   *********************************** ")});
+        // 30 e' la colonna originale del prompt, spostata di `off` come nel menu principale.
+        switch (leggiNumero(std::string(std::max(0, 30 + off), ' ') + "Scegli : ", 0, 5, sceltaErrata))
+        {
+        case 1:
+        {
+            const int n = leggiNumero("NUMERO : ", 1, 9, erroreCifra);
+            const int i = leggiNumero("RIGA : ", 1, 9, erroreCifra) - 1;
+            const int j = leggiNumero("COLONNA : ", 1, 9, erroreCifra) - 1;
+            if (s.getNumber(i, j) != 0)
+            {
+                std::println("{}", centra("Posizione occupata"));
+                pausa();
+                break;
+            }
+            s.setNumber(i, j, static_cast<short>(n));
+            if (s.risolto())
+            {
+                s.viewSudoku();
+                std::println("\n{}\a", centra("Complimenti, hai risolto il Sudoku!"));
+                pausa();
+                return;
+            }
+            break;
+        }
+        case 2:
+        {
+            const int i = leggiNumero("RIGA : ", 1, 9, erroreCifra) - 1;
+            const int j = leggiNumero("COLONNA : ", 1, 9, erroreCifra) - 1;
+            if (s.isFixed(i, j))
+            {
+                std::println("{}", centra("Numero fisso, non puoi cancellarlo"));
+                pausa();
+            }
+            else
+                s.setNumber(i, j);
+            break;
+        }
+        case 3:
+            s = iniziale;
+            break;
+        case 4:
+            if (!s.resolveSudoku())
+            {
+                std::println("\n{}", centra("Soluzione non trovata!"));
+                pausa();
+            }
+            break;
+        case 5:
+        {
+            const std::string nome = leggiNome("Inserisci il nome della partita da salvare\n");
+            if (!salvaFile(s, nome + ".su"))
+            {
+                std::println("{}", centra("Impossibile salvare la partita"));
+                pausa();
+                break;
+            }
+            std::println("");
+            progressBar();
+            std::println("\n\n{}\a", centra("Partita Salvata!"));
+            attendi(2s);
+            break;
+        }
+        default:
+            return;
+        }
+    }
+}
+
+std::optional<Sudoku> inputSudoku()
+{
+    Sudoku s;
+    std::println("Digita le righe del Sudoku(0 per le caselle vuote)");
+    for (int r = 0; r < 9; r++)
+    {
+        for (;;)
+        {
+            std::print("Riga {} : ", r + 1);
+            std::string riga = leggiRiga();
+            std::erase(riga, ' ');
+            if (riga.size() == 9 && std::ranges::all_of(riga, [](char c) { return c >= '0' && c <= '9'; }))
+            {
+                for (int j = 0; j < 9; j++)
+                    s.setNumber(r, j, static_cast<short>(riga[j] - '0'));
+                break;
+            }
+            std::println("Attento, devi inserire 9 numeri fra 0 e 9");
+        }
+        std::println("la  riga {} e' stata completata", r + 1);
+    }
+    s.fix();
+    if (!s.valida() || s.contaSoluzioni(1) == 0)
+    {
+        std::println("{}", centra("Sudoku non valido: nessuna soluzione"));
+        pausa();
+        return std::nullopt;
+    }
+    return s;
+}
+
+void apri(const std::string &path)
+{
+    auto [esito, s] = caricaFile(path);
+    if (esito != Esito::ok)
+    {
+        std::println("{}", centra(esito == Esito::assente ? "Impossibile aprire il file" : "File non valido"));
+        pausa();
+        return;
+    }
+    std::println("");
+    progressBar();
+    std::println("\n\n{}\a", centra("Partita Caricata!"));
+    attendi(2s);
+    menu1(s);
+}
 
 int main()
 {
-    vector<short> vec;
-    //Creazione di un' istanza di Sudoku
-    Sudoku *sudoku=NULL;
-    short m;
-    //Cambia il colore della console di Windows
-    system("color F");
+    std::mt19937 rng{std::random_device{}()};
     print();
-    do
+    for (;;)
     {
-        m=menu();
-        switch (m)
+        switch (menu())
         {
-        case 1: //l'opzione 1 carica dal file "sudoku.su" il Suduku predefinito
-            loadSudoku(vec);
-            try //Gestione delle eccezzioni per l'allocazione dinamica della memoria
-            {
-                sudoku=new Sudoku(vec);
-            }
-            catch (bad_alloc xa)
-            {
-                cout<<"Errore allocazione memoria!"<<endl;
-                exit(1);
-            }
-            sudoku->viewSudoku();
-            menu1(&sudoku);
-            break;
-        case 2: //l'opzione 2 fa generare un Suduku in modo random
-            try
-            {
-                sudoku=new Sudoku();
-            }
-            catch (bad_alloc xa)
-            {
-                cout<<"Errore allocazione memoria!"<<endl;
-                exit(1);
-            }
-            sudoku->sudokuRand();
-            sudoku->viewSudoku();
-            menu1(&sudoku);
-            break;
-        case 3: //l'opzione 3 permette di creare un Suduku
-            try
-            {
-                sudoku=new Sudoku();
-            }
-            catch (bad_alloc xa)
-            {
-                cout<<"Errore allocazione memoria!"<<endl;
-                exit(1);
-            }
-            inputSudoku(&sudoku);
-            sudoku->viewSudoku();
-            menu1(&sudoku);
-            break;
-        case 4: //l'opzione 4 permette di caricare un Suduku  da file
-            loadSudoku(vec,true);
-            try
-            {
-                sudoku=new Sudoku(vec);
-            }
-            catch (bad_alloc xa)
-            {
-                cout<<"Errore allocazione memoria!"<<endl;
-                exit(1);
-            }
-            sudoku->viewSudoku();
-            menu1(&sudoku);
-            break;
-        case 0: //l'opzione 0 termina il programma
-            system("cls");
-            cout<<"Grazie per aver giocato !!! ;-)"<<endl;
-            sleep(2);
-            delete sudoku;
-        }
-    }
-    while (m>=1&&m<=4);
-    return 0;
-}
-
-//Function che visualizza a video l'animazione d'apertura
-void print()
-{
-    char s[7][37]={ {" SSSS U   U DDD    OOO  K    K U   U"},
-                    {"S     U   U D  D  O   O K   K  U   U"},
-                    {"S     U   U D   D O   O K  K   U   U"},
-                    {" SSS  U   U D   D O   O KKK    U   U"},
-                    {"    S U   U D   D O   O K  K   U   U"},
-                    {"    S U   U D  D  O   O K   K  U   U"},
-                    {"SSSS   UUU  DDD    OOO  K    K  UUU "}};
-    cout<<endl;
-    for(int i=0;i<7;i++)
-        cout<<"\t\t"<<s[i]<<endl;
-    usleep(750000);
-    system("cls");
-    for(int k=0;k<37;k++)
-    {
-        cout<<endl;
-        for(int i=0;i<7;i++)
+        case 1:
         {
-            cout<<"\t\t";
-            int x=0;
-            while(x<k)
-            {
-                cout<<" ";
-                x++;
-            }
-            for(int j=k;j<37;j++)
-                cout<<s[i][j];
-            cout<<endl;
-        }
-        system("cls");
-    }
-
-}
-//Function che visualizza a video il menu' principale e restitusce la scelta fatta dall'utente
-short menu()
-{
-    short scelta ;
-    bool f; /*flag di controllo utlizzato per verificare
-              la corretta digitazione delle opzioni*/
-    do
-    {
-        f=false;
-        Sudoku s;
-        s.viewSudoku(true);
-        cout<<"\n\n\n\t        * * * * * * * M * E * N * U * * * * * * *   "<<endl;
-        cout<<"\t       *   1 - Gioca con Sudoku predefinito      *  "<<endl;
-        cout<<"\t      *   2 - Gioca Sudoku generato casualmente   * "<<endl;
-        cout<<"\t     *   3 - Gioca con un Sudoku creato da te      *"<<endl;
-        cout<<"\t      *   4 - Carica Sudoku salvato               * "<<endl;
-        cout<<"\t       *   0 - Alla prossima :-)                 *  "<<endl;
-        cout<<"\t        * * * * * * * * * * * * * * * * * * * * *   "<<endl;
-        cout<<"\t                     Scegli : ";
-        cin>>scelta;
-        if (scelta<0||scelta>4)
-        {
-            cout<<"Rivedi il menu', hai effettuato una scelta errata"<<endl;
-            sleep(2);
-            system("cls");
-            f=true;
-        }
-    }while (f);
-    return scelta;
-}
-
-/*Function che visualizza a video il menu' di gioco.
-  Riceve e restituisce un'istanza della classe Sudoku*/
-void menu1(Sudoku **s)
-{
-    //Salva lo stato del Sudoku,per poterlo resettare su richiesta dell'utente
-    Sudoku *save=new Sudoku(*s);
-    short scelta;
-    bool f;
-    do
-    {
-        do
-        {
-            f=false;
-            cout<<"\t\t   **** P * A * R * T * I * T * A **** "<<endl;
-            cout<<"\t\t  *   1 - Inserisci numero            *"<<endl;
-            cout<<"\t\t  *   2 - Cancella numero             *"<<endl;
-            cout<<"\t\t  *   3 - Riavvia Sudoku              *"<<endl;
-            cout<<"\t\t  *   4 - Soluzione                   *"<<endl;
-            cout<<"\t\t  *   5 - Salva Sudoku                *"<<endl;
-            cout<<"\t\t  *   0 - ..torna al menu' principale *"<<endl;
-            cout<<"\t\t   *********************************** "<<endl;
-            cout<<"\t\t              Scegli : ";
-            cin>>scelta;
-            if (scelta<0||scelta>5)
-            {
-                cout<<"Rivedi il menu', hai effettuato una scelta errata"<<endl;
-                f=true;
-            }
-        }while (f);
-        switch (scelta)
-        {
-        case 1:  //l'opzione 1 permette l'inserimeto di un numero
-            insertNum(s);
-            break;
-        case 2: //l'opzione 2 permette la cancellazione di un numero
-            delNum(s);
-            break;
-        case 3: //l'opzione 3 permette di resettare il Sudoku
-            delete *s; //Dealloca *s
-            *s=new Sudoku(save); //Ripristina lo stato iniziale del Sudoku
-            break;
-        case 4: //l'opzione 4 permette di trovare una soluzione se esiste
-            if ((*s)->resolveSudoku(*s)==NULL)
-            {
-                cout<<"\nSoluzione non trovata!"<<endl;
-                system("pause");
-            }
-            break;
-        case 5: //l'opzione 5 permette di salvare il Sudoku su un file scelto dall'utente
-            saveSudoku(s);
+            Sudoku s = daCifre(predefinito);
+            menu1(s);
             break;
         }
-        system("cls");
-        if (scelta!=0)
-            (*s)->viewSudoku();
-        else
-            delete save;
-
-    }while (scelta>=1&&scelta<=5);
-}
-
-/*Function che permette di inizializzare un Sudoku da tastiera.
-  Riceve e restituisce un'istanza della classe Sudoku*/
-void inputSudoku(Sudoku **s)
-{
-    short num;
-    cout<<"Digita le righe del Sudoku(0 per le caselle vuote)"<<endl;
-    for (short i=0;i<9;i++)
-    {
-        for (short j=0;j<9;j++)
+        case 2:
         {
-            cin>>num;
-	    /*Controlla il renge di numeri (da 0 a 9)
-              possibili da inserire,0 per una posizione vuota*/
-            if ((num>=0)&&(num<10))
-                (*s)->setNumber(i,j,num);
-            else
-            {
-                cout<<"Attento, devi inserire un numero fra 0 e 9"<<endl;
-                j--;
-            }
+            Sudoku s;
+            s.sudokuRand(rng);
+            menu1(s);
+            break;
         }
-        cout<<"la  riga "<<i+1 <<" e' stata completata"<<endl;
-    }
-
-}
-
-/*Function che permette di giocare inserendo i numeri nel Sudoku.
-  Riceve e restituisce un'istanza della classe Sudoku*/
-void insertNum(Sudoku **s)
-{
-    short num,i,j;
-    bool f;
-    do
-    {
-        cout<<"NUMERO : ";
-        cin>> num;
-        cout<<"RIGA : ";
-        cin>>i;
-        cout<<"COLONNA : ";
-        cin>>j;
-        f=false;
-        if ((*s)->getNumber(i-1,j-1)!=0)
-        {
-            f=true;
-            cout<<"Posizione occupata\n";
+        case 3:
+            if (auto s = inputSudoku())
+                menu1(*s);
+            break;
+        case 4:
+            apri(leggiNome("Nome della partita da caricare : ") + ".su");
+            break;
+        default:
+            std::print("\033[2J\033[H");
+            std::println("{}", centra("Grazie per aver giocato !!! ;-)"));
+            attendi(2s);
+            return 0;
         }
-    /*Controlla se gli indici ed il numero rientrano nel range
-      dei possibili valori e se la posizione sia libera*/
-    }while (num<1||num>9||i<1||i>9||j<1||j>9||f);
-    (*s)->setNumber(i-1,j-1,num);
-}
-
-/*Function che permette di giocare rimuovendo un numero del Sudoku.
-  Riceve e restituisce un'istanza della classe Sudoku*/
-void delNum(Sudoku **s)
-{
-    short i,j;
-    do
-    {
-        cout<<"RIGA : ";
-        cin>>i;
-        cout<<"COLONNA : ";
-        cin>>j;
-    //Controlla se gli indici rientrano nel range dei possibili valori
-    }while (i<1||i>9||j<1||j>9);
-    //Se non viene specificato il numero setNumber inserisce uno 0
-    (*s)->setNumber(i-1,j-1);
-}
-
-/*Function che carica da file una partita salvata o il Sudoku predefinito
-  salvato nel file "sudoku.su". Riceve come parametri il vettore che conterra'
-  i numeri del Sudoku ed un flag di controllo, quest'ultimo e' di default
-  FALSE e indica che si vuole caricare una partita salvata dall'utente,
-  se viene impostato a TRUE viene caricato il file "sudoku.su" */
-void loadSudoku(vector<short> &vec, bool flag)
-{
-    string name;
-    vec.erase(vec.begin(),vec.end());//Elimina tutti gli elementi dal vettore
-    if (flag) //Si vuole caricare una partita salvata dall'utente
-    {
-        cout<<"Nome della partita da caricare : ";
-        cin>>name;
-        name+=".su";//Concatena e assegna l' estensione
-    }
-    else  //Si vuole caricare il Sudoku predefinito
-        name="sudoku.su";
-    const char *p=name.c_str(); //Crea una stringa costante
-    ifstream file(p);
-    if (!file.is_open())
-    {
-        cout<<"Impossibile aprire il file"<<endl;
-        system("pause");
-        exit(1);
-    }
-    else
-    {
-	//Se non si vuole caricare "sudoku.su" visualizza l'animazione
-        if (name!="sudoku.su")
-        {
-            cout<<endl;
-            progressBar();
-            cout<<"\n\n\t\t\tPartita Caricata!\a"<<endl;
-            sleep(2);
-            system("cls");
-        }
-        char c;
-        while (!file.eof())
-        {
-            c=file.get();
-            vec.push_back(short(c-48)); //Conversione da carattere ASCII a short
-        }
-    }
-    file.close();
-}
-
-/*Function che permette il salvataggio di una partita su file.
-  Riceve un'istanza della classe Sudoku*/
-void saveSudoku(Sudoku **s)
-{
-    string name;
-    cout<<"Inserisci il nome della partita da salvare"<<endl;
-    cin>>name;
-    name+=".su";  //Concatena e assegna l' estensione
-    const char *p=name.c_str(); //Crea una stringa costante
-    ofstream file;
-    file.open(p,ios::trunc|ios::out);
-    if (!file.is_open())
-    {
-        cout<<"Impossibile aprire il file"<<endl;
-        system("pause");
-        exit(1);
-    }
-    else
-    {
-        cout<<endl;
-        progressBar();
-        cout<<"\n\n\t\t\tPartita Salvata!\a"<<endl;
-        sleep(2);
-        system("cls");
-        for (short i=0;i<9;i++)
-            for (short j=0;j<9;j++)
-                file.put(char((*s)->getNumber(i,j)+48));//Conversione da short a carattere ASCII
-        file.close();
     }
 }

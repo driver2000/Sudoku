@@ -1,186 +1,212 @@
-#ifndef Sudoku_H
-#define Sudoku_H
-#include <vector>
+#ifndef SUDOKU_H
+#define SUDOKU_H
 #include <algorithm>
-#include <ctime>
-using namespace std;
+#include <array>
+#include <format>
+#include <numeric>
+#include <print>
+#include <random>
+#include <string>
+#include <utility>
+#include <vector>
+#include "terminal.h"
 
+// Griglia 9x9 in ordine per righe (indice i*9+j, 0 = vuota); `fissi` segna le caselle del puzzle,
+// che il giocatore non puo' cancellare.
 class Sudoku
 {
-    vector<short> griglia; //Griglia dove vengono memorizzati i numeri del Sudoku
+    std::array<short, 81> griglia{};
+    std::array<bool, 81> fissi{};
+
+    // Backtracking semplice sulla prima casella vuota. Conta le soluzioni complete in `trovate`;
+    // a `limite` ritorna true lasciando la griglia riempita, altrimenti la griglia torna com'era.
+    bool search(int &trovate, int limite)
+    {
+        const auto it = std::ranges::find(griglia, 0);
+        if (it == griglia.end())
+            return ++trovate == limite;
+        const int pos = static_cast<int>(it - griglia.begin());
+        for (short k = 1; k <= 9; k++)
+            if (checkRules(k, pos / 9, pos % 9))
+            {
+                griglia[pos] = k;
+                if (search(trovate, limite))
+                    return true;
+                griglia[pos] = 0;
+            }
+        return false;
+    }
+
+    // Come search, ma con i candidati in ordine casuale: produce una griglia completa diversa a ogni partita.
+    bool fill(std::mt19937 &rng)
+    {
+        const auto it = std::ranges::find(griglia, 0);
+        if (it == griglia.end())
+            return true;
+        const int pos = static_cast<int>(it - griglia.begin());
+        std::array<short, 9> ordine;
+        std::iota(ordine.begin(), ordine.end(), short{1});
+        std::ranges::shuffle(ordine, rng);
+        for (short k : ordine)
+            if (checkRules(k, pos / 9, pos % 9))
+            {
+                griglia[pos] = k;
+                if (fill(rng))
+                    return true;
+                griglia[pos] = 0;
+            }
+        return false;
+    }
+
 public:
-    //Costruttore di default:inizializza la griglia del Sudoku con tutti zeri
-    Sudoku(){griglia.insert(griglia.begin(),81,0);}
+    short getNumber(int i, int j) const { return griglia[i * 9 + j]; }
+    void setNumber(int i, int j, short n = 0) { griglia[i * 9 + j] = n; } // senza controllo delle regole: il giocatore puo' sbagliare
+    bool isFixed(int i, int j) const { return fissi[i * 9 + j]; }
 
-    /*Costruttore parametrizzato che inizializza la griglia con un Sudoku
-      predefinito, caricato da file o inserito da tastiera*/
-    Sudoku(vector<short>  &v){griglia.insert(griglia.begin(),v.begin(),v.end());}
+    // Da chiamare quando il puzzle e' definito: tutte le caselle non vuote diventano fisse.
+    void fix()
+    {
+        for (int p = 0; p < 81; p++)
+            fissi[p] = griglia[p] != 0;
+    }
 
-    //Costruttore di copia usato per ripristinare una partita
-    Sudoku(Sudoku *s){griglia.insert( griglia.begin(),s->griglia.begin(),s->griglia.end() );}
-    bool checkRules(short,short,short);  //Verifica le regole del Sudoku
-    void putZero();
-    //Metodo che restituisce un numero n nella griglia alla posizione (i,j)
-    short getNumber(short i,short j){return griglia[i*9+j];} 
-    //Metodo che inserisce un numero n (di default 0) nella griglia alla posizione (i,j)
-    void setNumber(short i,short j,short n=0){ griglia[i*9+j] = n;} 
-    void viewSudoku(bool s=false);   
-    Sudoku* resolveSudoku(Sudoku*); //Risolve il Sudoku con la tecnica del backtracking
-    void sudokuRand();
-    ~Sudoku(){};  //Distruttore
+    // Vera solo se la casella e' vuota e n non compare in riga, colonna e riquadro 3x3.
+    // La usa il solver; l'inserimento del giocatore non la chiama.
+    bool checkRules(short n, int i, int j) const
+    {
+        if (i < 0 || i > 8 || j < 0 || j > 8 || n < 1 || n > 9)
+            return false;
+        if (griglia[i * 9 + j] != 0)
+            return false;
+        for (int k = 0; k < 9; k++)
+            if (griglia[i * 9 + k] == n || griglia[k * 9 + j] == n)
+                return false;
+        for (int k = i / 3 * 3; k < i / 3 * 3 + 3; k++)
+            for (int z = j / 3 * 3; z < j / 3 * 3 + 3; z++)
+                if (griglia[k * 9 + z] == n)
+                    return false;
+        return true;
+    }
+
+    // Cerca conflitti tra le cifre presenti (una maschera di bit per riga, colonna e riquadro); le caselle vuote non contano.
+    bool valida() const
+    {
+        std::array<unsigned, 9> righe{}, colonne{}, box{};
+        for (int p = 0; p < 81; p++)
+        {
+            const short n = griglia[p];
+            if (n == 0)
+                continue;
+            const unsigned bit = 1u << n;
+            unsigned &r = righe[p / 9], &c = colonne[p % 9], &b = box[p / 27 * 3 + p % 9 / 3];
+            if ((r | c | b) & bit)
+                return false;
+            r |= bit;
+            c |= bit;
+            b |= bit;
+        }
+        return true;
+    }
+
+    bool piena() const { return std::ranges::none_of(griglia, [](short n) { return n == 0; }); }
+    bool risolto() const { return piena() && valida(); }
+
+    // Risolve sul posto. Con cifre in conflitto fallisce subito; se fallisce la griglia non cambia.
+    bool resolveSudoku()
+    {
+        if (!valida())
+            return false;
+        int trovate = 0;
+        return search(trovate, 1);
+    }
+
+    // Conta le soluzioni su una copia, fermandosi a `limite`: con limite 2 si sa se la soluzione e' unica.
+    int contaSoluzioni(int limite) const
+    {
+        if (!valida())
+            return 0;
+        Sudoku copia = *this;
+        int trovate = 0;
+        copia.search(trovate, limite);
+        return trovate;
+    }
+
+    // Parte da una griglia completa casuale e svuota 50-59 caselle, tenendo un vuoto solo se la soluzione
+    // resta unica; se non ci riesce ne lascia meno.
+    void sudokuRand(std::mt19937 &rng)
+    {
+        griglia.fill(0);
+        fill(rng);
+        int zeri = 50 + static_cast<int>(rng() % 10);
+        std::array<int, 81> indici;
+        std::iota(indici.begin(), indici.end(), 0);
+        std::ranges::shuffle(indici, rng);
+        for (int p : indici)
+        {
+            if (zeri == 0)
+                break;
+            const short salvato = griglia[p];
+            griglia[p] = 0;
+            if (contaSoluzioni(2) == 1)
+                zeri--;
+            else
+                griglia[p] = salvato;
+        }
+        fix();
+    }
+
+    // Pulisce lo schermo e stampa logo e griglia come un unico blocco centrato; con soloLogo, solo il logo (menu).
+    void viewSudoku(bool soloLogo = false) const
+    {
+        static constexpr const char *logo[5] = {" SSS U  U DDD   OO  K  K U  U",
+                                                "S    U  U D  D O  O K K  U  U",
+                                                " SS  U  U D  D O  O KK   U  U",
+                                                "   S U  U D  D O  O K K  U  U",
+                                                "SSS   UU  DDD   OO  K  K  UU "};
+        std::vector<std::string> righe;
+        for (const char *riga : logo)
+            righe.push_back(std::string("\t\t      ") + riga);
+        if (!soloLogo)
+        {
+            righe.push_back("");
+            righe.push_back("\t\t\t  1 2 3   4 5 6   7 8 9  ");
+            righe.push_back("");
+            righe.push_back("\t\t\t-------------------------");
+            for (int i = 0; i < 9; i++)
+            {
+                std::string r = std::format("\t\t     {}  | ", i + 1);
+                for (int j = 0; j < 9; j++)
+                {
+                    const short n = griglia[i * 9 + j];
+                    if (n == 0)
+                        r += "  ";
+                    else if (fissi[i * 9 + j])
+                        r += std::format("\033[1;34m{}\033[22;39m ", n);
+                    else
+                        r += std::format("\033[32m{}\033[39m ", n);
+                    if ((j + 1) % 3 == 0)
+                        r += "| ";
+                }
+                righe.push_back(r);
+                if ((i + 1) % 3 == 0 && i < 8)
+                    righe.push_back("\t\t\t|-----------------------|");
+                else if (i == 8)
+                    righe.push_back("\t\t\t-------------------------");
+            }
+        }
+        std::print("\033[2J\033[H\n");
+        stampaBlocco(std::move(righe));
+    }
+
+    // 81 cifre; con soloFissi le caselle del giocatore diventano 0. E' il formato delle righe nei file salvati.
+    std::string toString(bool soloFissi) const
+    {
+        std::string s(81, '0');
+        for (int p = 0; p < 81; p++)
+            if (!soloFissi || fissi[p])
+                s[p] = static_cast<char>('0' + griglia[p]);
+        return s;
+    }
 };
 
-/*Metodo che fa il check delle varie regole del sudoku,se tutte
-  sono rispettate ritorna il valore TRUE, altrimenti FALSE.
-  Accetta come parametri il numero n che si vuole inserire nella 
-  griglia e la sua relativa posizione  (indici i e j)*/
-bool Sudoku::checkRules(short n,short i,short j)
-{
-    //Controlla se gli indici ed il numero rientrano nel range dei possibili valori	
-    if (i<0||i>8 || j<0||j>8 || n<1||n>9)  
-        return false;
-    //Controlla se la posizione e' occupata da un'altro numero
-    if (griglia[i*9+j]!=0)
-        return false;
-    for (short k=0;k<9;k++)
-	//Controlla se nella stessa riga o la stessa colonna e' presente lo stesso numero
-        if (griglia[i*9+k]==n || griglia[k*9+j]==n)  
-            return false;
-     //Controlla la sotto-griglia 3x3 per verificare se il numero e' gia' presente 
-    for (short k=(i/3*3);k<(i/3*3)+3;k++)  
-        for (short z=(j/3*3);z<(j/3*3)+3;z++)
-            if (griglia[k*9+z]==n)
-                return false;
-    return true; //Il numero n puo' essere inserito
-}
-
-/*Metodo che visualizza a video la griglia del Sudoku.
-  Se f e' TRUE visualizza la griglia, altrimenti solo
-  la scritta "SUDOKU".*/
-void Sudoku::viewSudoku(bool f)
-{
-    system("cls");
-    char s[5][30]={{" SSS U  U DDD   OO  K  K U  U"},
-        {"S    U  U D  D O  O K K  U  U"},
-        {" SS  U  U D  D O  O KK   U  U"},
-        {"   S U  U D  D O  O K K  U  U"},
-        {"SSS   UU  DDD   OO  K  K  UU "}
-    };
-    cout<<endl;
-    for (short i=0;i<5;i++)
-    {
-        cout<<"\t\t      "<<s[i]<<endl;
-    }
-    if(!f)
-    {
-        cout << "\n\t\t\t  1 2 3   4 5 6   7 8 9  "<<endl;
-        cout << "\n\t\t\t-------------------------"<<endl;
-        for (short i=0;i<9;i++)
-        {
-            cout << "\t\t     "<<i+1<<"  | ";
-            for (short j=0;j<9;j++)
-            {
-		/*Sostituisce gli zero con uno spazio vuoto 
-                  per una migliore visualizzazione*/
-                if (griglia[i*9+j]==0)
-                    cout <<"  ";     
-                else
-                    cout << griglia[i*9+j] << " ";
-                if ((j+1)%3 == 0)
-                    cout<<"| ";
-            }
-            cout<<endl;
-            if ((i+1)%3==0&&i<8)
-                cout << "\t\t\t|-----------------------|"<<endl;
-            else
-                if (i==8)
-                    cout << "\t\t\t-------------------------"<<endl;
-        }
-    }
-}
-
-/*Metodo che permette la generazione di Sudoku random. Genera a caso dieci numeri
-   che posiziona in (i,j) anch'essi random, controlla se tali numeri possono 
-   essere inseriti richiamando il metodo checkRules, poi risolve il 
-   Sudoku (resolveSudoku)  ed infine  elimina  alcuni numeri (putZero).  
-   Generando a caso gli indici, anche se viene posizionato un solo numero,
-   abbiamo 9*81 possibili Sudoku */
-void Sudoku::sudokuRand()
-{
-    srand((unsigned int)time(0));
-    for (short k=0;k<10;k++)
-    {
-	//Numeri ed indici vengono generati nel loro range per rispettare le regole
-        short i=rand()%9,j=rand()%9,rnum=1+rand()%9;  
-        if ( checkRules(rnum,i,j) )
-            setNumber(i,j,rnum);
-    }
-    //Il puntatore this punta all'oggetto per il quale e' stata richiamata la funzione membro
-    resolveSudoku(this); 
-    putZero();
-}
-
-/*Metodo che rimpiazza casualmete con degli zero i numeri della griglia,
-  generando vari livelli di difficolta' in modo casuale*/
-void Sudoku::putZero()
-{
-    srand((unsigned int)time(0));	
-    short rZero=50+rand()%10; //numero di zeri
-    while (rZero>0)
-    {
-        short rind=rand()%81; //indice del valore da azzerare
-        if (griglia[rind]!=0)
-        {
-            griglia[rind]=0;
-            rZero--;
-        }
-    }
-}
-
-/*Metodo che realizza la soluzione del Sudoku con la tecnica del Backtracking.
-  Analizza la griglia alla ricerca di uno zero, se lo trova significa che il 
-  Sudoku non e' stato ancora risolto, quindi cerca un qualsiasi numero che 
-  soddisfi i vincoli descritti in checkRules, inseguito fa una chiamata 
-  ricorsiva per spostarsi in un altro ramo di decisione, se restituisce un 
-  valore non NULL aggiungiunge un pezzo alla soluzione, altrimeti resetta il numero
-  inserito e torna indietro (Backtrack). Il metodo continua cosi' fino a che non ci 
-  sono piu' zeri quindi ha trovato la soluzione, se non trova una possibile soluzione
-  restituisce un puntatore NULL. Come parametro accetta un puntatore ad un' istanza
-  della classe Sudoku e restituisce la soluzione oppure NULL  */
-Sudoku* Sudoku::resolveSudoku(Sudoku *s)
-{
-    vector<short>::iterator it;
-    //Se esiste un solo elemento uguale a zero il Sudoku non e' risolto
-    it=find(s->griglia.begin(),s->griglia.end(),0);  
-    if (it !=s->griglia.end())
-    {
-	//In questi cicli ricaviamo gli indici (i,j) indispensabili per i controlli
-        for (short i=0;i<9;i++)       
-            for (short j=0;j<9;j++)
-                if (s->griglia[i*9+j] == 0)
-                {
-		    //Ottenuti gli indici, proviamo l'inserimeto di un numero	
-                    for (short k=1;k<=9;k++) 
-                    {
-                        if (s->checkRules(k,i,j))
-                        {
-                            setNumber(i,j,k);
-                         /*Trovata la pseudo-soluzione, istanziamo l'oggetto app
-                           per analizzare un altro possibile percoso*/
-                            Sudoku *app=resolveSudoku(s);  
-                            if (app!=NULL)
-                                return app;  //Ritorna un altro pezzo della soluzione
-                        }
-			/*Viene resettata la modifica fatta inquanto 
-                          la scelta portava ad una non-soluzione*/
-                        setNumber(i,j); 
-                    }
-		    /*La strada intrapresa non porta ad una soluzione 
-                      quindi si torna indietro (Backtrack)*/
-                    return NULL; 
-                }
-	}
- return s; //Nel Sudoku non sono presenti zeri quindi e' stato risolto
-}
-
-#endif //Sudoku_H
+#endif

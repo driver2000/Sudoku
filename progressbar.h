@@ -1,39 +1,28 @@
 #ifndef PROGRESS_BAR_H
 #define PROGRESS_BAR_H
-#include <iostream>
-#include <unistd.h>
-//#include <windows.h>  //Contiene le API di Windows
-using namespace std;
+#include <chrono>
+#include <cstdio>
+#include <print>
+#include <string>
+#include <thread>
+#include "terminal.h"
 
-void progressBar()
+// Barra da 40 caselle con uno spinner in testa, centrata. Ridisegna la stessa riga con \r e svuota stdout
+// a ogni frame: con il buffer a righe altrimenti non si vedrebbe l'animazione.
+inline void progressBar()
 {
-    char buffer[256]={0};
-    char percent[7]="0.0%%";
-    short i, j;
-    buffer[0]='[';
-    for (i=0;i<40;i++)
+    using namespace std::chrono_literals;
+    const std::string rientro(margine(50), ' ');
+    for (int i = 0; i <= 40; i++)
     {
-        buffer[i + 1]='=';
-        j=i%4;
-        if (j==0)
-            buffer[i+2]='\\';
-        else if (j==1)
-            buffer[i+2]='|';
-        else if (j==2)
-            buffer[i+2]='/';
-        else
-            buffer[i+2]='-';
-
-        for (short k=i+3;k<41;k++)
-            buffer[k]=' ';
-        buffer[41]=']';
-        sprintf(percent,"%3.2f%%",i/40.0*100.0);
-        cout<<"\t\t"<<buffer<<" "<<percent<<'\r';
-        usleep(35000);     //Win32 API : delay di 55 ms
+        std::string barra(i, '=');
+        if (i < 40)
+            barra += "\\|/-"[i % 4];
+        barra.resize(40, ' ');
+        std::print("{}[{}] {:.2f}%\r", rientro, barra, i * 2.5);
+        std::fflush(stdout);
+        std::this_thread::sleep_for(35ms);
     }
-
-    sprintf(percent,"%3.2f%%",i/40.0*100.0);
-    cout<<"\t\t"<<buffer<<" "<<percent<<'\r';
 }
 
-#endif // PROGRESS_BAR_H
+#endif
