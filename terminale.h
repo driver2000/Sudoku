@@ -9,6 +9,7 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
+// Larghezza del terminale; 80 se l'output non e' un terminale (pipe, test).
 inline int colonne()
 {
     winsize w{};
@@ -22,6 +23,7 @@ inline std::string centra(std::string_view testo)
     return std::string(margine(static_cast<int>(testo.size())), ' ').append(testo);
 }
 
+// Colora gli asterischi delle cornici dei menu.
 inline std::string cornice(std::string_view riga)
 {
     std::string r;
@@ -72,8 +74,9 @@ inline int visibili(std::string_view s)
     return n;
 }
 
-// stampa le righe centrate come un unico blocco; restituisce lo spostamento da
-// aggiungere alle colonne originali per allinearsi al blocco
+// Stampa le righe centrate come un unico blocco: toglie l'indentazione comune e gli spazi finali,
+// cosi' la forma (le cornici oblique) resta quella scritta. Restituisce lo spostamento da sommare
+// alle colonne originali per allineare altro testo al blocco, come il prompt sotto un menu.
 inline int stampaBlocco(std::vector<std::string> righe)
 {
     int indent = INT_MAX, larghezza = 0;

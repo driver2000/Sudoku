@@ -7,6 +7,8 @@
 #include <thread>
 #include "terminale.h"
 
+// Barra da 40 caselle con uno spinner in testa, centrata. Ridisegna la stessa riga con \r e svuota stdout
+// a ogni frame: con il buffer a righe altrimenti non si vedrebbe l'animazione.
 inline void progressBar()
 {
     using namespace std::chrono_literals;

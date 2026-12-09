@@ -25,6 +25,8 @@ constexpr std::string_view predefinito = "53007000060019500009800006080006000340
 
 void attendi(std::chrono::milliseconds ms) { std::this_thread::sleep_for(ms); }
 
+// Unico punto di lettura: svuota stdout prima (std::print e std::cin non sono sincronizzati)
+// ed esce se l'input finisce, cosi' non ci sono cicli infiniti.
 std::string leggiRiga()
 {
     std::fflush(stdout);
@@ -39,6 +41,7 @@ std::string leggiRiga()
     return s;
 }
 
+// Rilegge finche' la riga e' interamente un intero in [min, max].
 int leggiNumero(const std::string &prompt, int min, int max, const std::string &errore)
 {
     for (;;)
@@ -59,6 +62,7 @@ int leggiNumero(const std::string &prompt, int min, int max, const std::string &
     }
 }
 
+// Il nome diventa un percorso di file: solo lettere, numeri, _ e - (niente / o ..).
 std::string leggiNome(const std::string &prompt)
 {
     for (;;)
@@ -93,6 +97,8 @@ Sudoku daCifre(std::string_view cifre)
     return s;
 }
 
+// Una riga: puzzle da giocare. Due righe: numeri fissi e griglia corrente, e ogni numero fisso deve
+// coincidere con la griglia. Il chiamante distingue file assente da file non valido.
 std::pair<Esito, Sudoku> caricaFile(const std::string &path)
 {
     std::ifstream file(path);
@@ -119,6 +125,7 @@ std::pair<Esito, Sudoku> caricaFile(const std::string &path)
     return {Esito::ok, s};
 }
 
+// Formato a due righe, lo stesso che legge caricaFile.
 bool salvaFile(const Sudoku &s, const std::string &path)
 {
     std::ofstream file(path, std::ios::trunc);
@@ -126,6 +133,7 @@ bool salvaFile(const Sudoku &s, const std::string &path)
     return file.good();
 }
 
+// Splash: il logo scompare da sinistra ridisegnando sul posto (cursore a casa, senza clear a ogni frame) per non sfarfallare.
 void print()
 {
     static constexpr std::string_view s[7] = {" SSSS U   U DDD    OOO  K    K U   U",
@@ -167,11 +175,13 @@ int menu()
                                   cornice("\t      *   4 - Carica Sudoku salvato               * "),
                                   cornice("\t       *   0 - Alla prossima :-)                 *  "),
                                   cornice("\t        * * * * * * * * * * * * * * * * * * * * *   ")});
+    // 29 e' la colonna originale del prompt: `off` la sposta insieme alla cornice centrata.
     return leggiNumero(std::string(std::max(0, 29 + off), ' ') + "Scegli : ", 0, 4, sceltaErrata);
 }
 
 void menu1(Sudoku &s)
 {
+    // Stato a inizio partita, a cui torna "Riavvia".
     const Sudoku iniziale = s;
     const std::string erroreCifra = "Attento, devi inserire un numero fra 1 e 9";
     for (;;)
@@ -185,6 +195,7 @@ void menu1(Sudoku &s)
                                       cornice("\t\t  *   5 - Salva Sudoku                *"),
                                       cornice("\t\t  *   0 - ..torna al menu' principale *"),
                                       cornice("\t\t   *********************************** ")});
+        // 30 e' la colonna originale del prompt, spostata di `off` come nel menu principale.
         switch (leggiNumero(std::string(std::max(0, 30 + off), ' ') + "Scegli : ", 0, 5, sceltaErrata))
         {
         case 1:

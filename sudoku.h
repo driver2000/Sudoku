@@ -11,11 +11,15 @@
 #include <vector>
 #include "terminale.h"
 
+// Griglia 9x9 in ordine per righe (indice i*9+j, 0 = vuota); `fissi` segna le caselle del puzzle,
+// che il giocatore non puo' cancellare.
 class Sudoku
 {
     std::array<short, 81> griglia{};
     std::array<bool, 81> fissi{};
 
+    // Backtracking semplice sulla prima casella vuota. Conta le soluzioni complete in `trovate`;
+    // a `limite` ritorna true lasciando la griglia riempita, altrimenti la griglia torna com'era.
     bool cerca(int &trovate, int limite)
     {
         const auto it = std::ranges::find(griglia, 0);
@@ -33,6 +37,7 @@ class Sudoku
         return false;
     }
 
+    // Come cerca, ma con i candidati in ordine casuale: produce una griglia completa diversa a ogni partita.
     bool riempi(std::mt19937 &rng)
     {
         const auto it = std::ranges::find(griglia, 0);
@@ -58,12 +63,15 @@ public:
     void setNumber(int i, int j, short n = 0) { griglia[i * 9 + j] = n; } // senza controllo delle regole: il giocatore puo' sbagliare
     bool isFixed(int i, int j) const { return fissi[i * 9 + j]; }
 
+    // Da chiamare quando il puzzle e' definito: tutte le caselle non vuote diventano fisse.
     void fissa()
     {
         for (int p = 0; p < 81; p++)
             fissi[p] = griglia[p] != 0;
     }
 
+    // Vera solo se la casella e' vuota e n non compare in riga, colonna e riquadro 3x3.
+    // La usa il solver; l'inserimento del giocatore non la chiama.
     bool checkRules(short n, int i, int j) const
     {
         if (i < 0 || i > 8 || j < 0 || j > 8 || n < 1 || n > 9)
@@ -80,6 +88,7 @@ public:
         return true;
     }
 
+    // Cerca conflitti tra le cifre presenti (una maschera di bit per riga, colonna e riquadro); le caselle vuote non contano.
     bool valida() const
     {
         std::array<unsigned, 9> righe{}, colonne{}, box{};
@@ -102,6 +111,7 @@ public:
     bool piena() const { return std::ranges::none_of(griglia, [](short n) { return n == 0; }); }
     bool risolto() const { return piena() && valida(); }
 
+    // Risolve sul posto. Con cifre in conflitto fallisce subito; se fallisce la griglia non cambia.
     bool resolveSudoku()
     {
         if (!valida())
@@ -110,6 +120,7 @@ public:
         return cerca(trovate, 1);
     }
 
+    // Conta le soluzioni su una copia, fermandosi a `limite`: con limite 2 si sa se la soluzione e' unica.
     int contaSoluzioni(int limite) const
     {
         if (!valida())
@@ -120,6 +131,8 @@ public:
         return trovate;
     }
 
+    // Parte da una griglia completa casuale e svuota 50-59 caselle, tenendo un vuoto solo se la soluzione
+    // resta unica; se non ci riesce ne lascia meno.
     void sudokuRand(std::mt19937 &rng)
     {
         griglia.fill(0);
@@ -142,6 +155,7 @@ public:
         fissa();
     }
 
+    // Pulisce lo schermo e stampa logo e griglia come un unico blocco centrato; con soloLogo, solo il logo (menu).
     void viewSudoku(bool soloLogo = false) const
     {
         static constexpr const char *logo[5] = {" SSS U  U DDD   OO  K  K U  U",
@@ -184,6 +198,7 @@ public:
         stampaBlocco(std::move(righe));
     }
 
+    // 81 cifre; con soloFissi le caselle del giocatore diventano 0. E' il formato delle righe nei file salvati.
     std::string toString(bool soloFissi) const
     {
         std::string s(81, '0');
