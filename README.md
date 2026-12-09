@@ -47,13 +47,6 @@ I vecchi file di una sola riga si caricano ancora.
 
 ## Sviluppo
 
-Il branch principale è `main` (in precedenza `master`): chi ha un clone vecchio può aggiornarlo con
-
-```sh
-git branch -m master main
-git fetch origin
-git branch -u origin/main main
-git remote set-head origin -a
-```
+Il branch principale è `main` (in precedenza `master`).
 
 La documentazione originale è in `doc/sudoku.pdf`.
