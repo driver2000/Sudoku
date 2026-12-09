@@ -13,10 +13,7 @@ RUN set -eu; \
       esac; \
     fi; \
     echo "g++ -march=$MARCH"; \
-    g++ -std=c++26 -march="$MARCH" -O2 -Wall -Wextra -Wpedantic -Werror -o sudoku sudoku.cpp
+    g++ -std=c++26 -march="$MARCH" -O2 -Wall -Wextra -Wpedantic -Werror -static -o sudoku sudoku.cpp
 
-FROM debian:trixie-slim
-WORKDIR /sudoku
-COPY --from=build /src/sudoku /usr/local/bin/sudoku
-COPY sudoku.su .
-ENTRYPOINT ["sudoku"]
+FROM scratch AS export
+COPY --from=build /src/sudoku /sudoku

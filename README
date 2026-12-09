@@ -2,17 +2,20 @@ Il file "sudoku.su" è fondamentale per l'esecuzione del programma
 
 Vedere documentazione pag. 31 per maggiori chiarimenti!
 
-Compilazione ed esecuzione (Docker)
+Compilazione
 
-    docker build -t sudoku .
-    docker run -it --rm -v sudoku-partite:/sudoku sudoku
+    make            compila con il g++ locale (serve il supporto a C++26 e <print>, g++ 14 o successivo)
+    make docker     compila in Docker (g++ 14, Debian trixie) e produce ./sudoku, un binario Linux statico
+    make clean
 
-Architettura del compilatore (-march): di default x86-64 su amd64 e armv8-a su arm64.
+Architettura del compilatore (-march) per make docker: di default x86-64 su amd64 e armv8-a su arm64.
 Per sceglierne un'altra:
 
-    docker build --build-arg MARCH=<valore> -t sudoku .
+    make docker MARCH=<valore>
 
 ad esempio MARCH=native per una build ottimizzata per la macchina che compila.
+
+Esecuzione: ./sudoku dalla cartella che contiene sudoku.su.
 
 Formato delle partite salvate: <nome>.su, due righe di 81 cifre (prima i numeri
 fissi, poi la griglia corrente). I vecchi file di una riga si caricano ancora.
