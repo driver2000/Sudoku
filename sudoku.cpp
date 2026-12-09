@@ -21,6 +21,8 @@ using namespace std::chrono_literals;
 
 enum class Esito { ok, assente, invalido };
 
+constexpr std::string_view predefinito = "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
+
 void attendi(std::chrono::milliseconds ms) { std::this_thread::sleep_for(ms); }
 
 std::string leggiRiga()
@@ -82,6 +84,15 @@ bool soloCifre(std::string_view s)
     return s.size() == 81 && std::ranges::all_of(s, [](char c) { return c >= '0' && c <= '9'; });
 }
 
+Sudoku daCifre(std::string_view cifre)
+{
+    Sudoku s;
+    for (int p = 0; p < 81; p++)
+        s.setNumber(p / 9, p % 9, static_cast<short>(cifre[p] - '0'));
+    s.fissa();
+    return s;
+}
+
 std::pair<Esito, Sudoku> caricaFile(const std::string &path)
 {
     std::ifstream file(path);
@@ -97,10 +108,7 @@ std::pair<Esito, Sudoku> caricaFile(const std::string &path)
     }
     if (n == 0 || !soloCifre(righe[0]) || (n == 2 && !soloCifre(righe[1])))
         return {Esito::invalido, {}};
-    Sudoku s;
-    for (int p = 0; p < 81; p++)
-        s.setNumber(p / 9, p % 9, static_cast<short>(righe[0][p] - '0'));
-    s.fissa();
+    Sudoku s = daCifre(righe[0]);
     for (int p = 0; p < 81; p++)
     {
         if (n == 2 && righe[0][p] != '0' && righe[0][p] != righe[1][p])
@@ -147,7 +155,7 @@ std::string cornice(std::string_view riga)
 {
     std::string r;
     for (char c : riga)
-        r += c == '*' ? "\033[36m*\033[97m" : std::string(1, c);
+        r += c == '*' ? "\033[36m*\033[39m" : std::string(1, c);
     return r;
 }
 
@@ -279,39 +287,36 @@ std::optional<Sudoku> inputSudoku()
     return s;
 }
 
-bool apri(const std::string &path, bool animazione)
+void apri(const std::string &path)
 {
     auto [esito, s] = caricaFile(path);
     if (esito != Esito::ok)
     {
         std::println("{}", esito == Esito::assente ? "Impossibile aprire il file" : "File non valido");
         pausa();
-        return false;
+        return;
     }
-    if (animazione)
-    {
-        std::println("");
-        progressBar();
-        std::println("\n\n\t\t\tPartita Caricata!\a");
-        attendi(2s);
-    }
+    std::println("");
+    progressBar();
+    std::println("\n\n\t\t\tPartita Caricata!\a");
+    attendi(2s);
     menu1(s);
-    return true;
 }
 
 int main()
 {
     std::mt19937 rng{std::random_device{}()};
-    std::print("\033[40;97m"); // come "color F" dell'originale: testo bianco brillante su nero
-    std::atexit([] { std::print("\033[0m"); std::fflush(stdout); });
     print();
     for (;;)
     {
         switch (menu())
         {
         case 1:
-            apri("sudoku.su", false);
+        {
+            Sudoku s = daCifre(predefinito);
+            menu1(s);
             break;
+        }
         case 2:
         {
             Sudoku s;
@@ -324,7 +329,7 @@ int main()
                 menu1(*s);
             break;
         case 4:
-            apri(leggiNome("Nome della partita da caricare : ") + ".su", true);
+            apri(leggiNome("Nome della partita da caricare : ") + ".su");
             break;
         default:
             std::print("\033[2J\033[H");
