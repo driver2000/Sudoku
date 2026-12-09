@@ -31,7 +31,7 @@ std::string leggiRiga()
     std::string s;
     if (!std::getline(std::cin, s))
     {
-        std::print("\nGrazie per aver giocato !!! ;-)\n");
+        std::println("\n{}", centra("Grazie per aver giocato !!! ;-)"));
         std::exit(0); // senza input non si puo' continuare
     }
     if (!s.empty() && s.back() == '\r')
@@ -75,7 +75,7 @@ std::string leggiNome(const std::string &prompt)
 
 void pausa()
 {
-    std::println("Premere INVIO per continuare...");
+    std::println("{}", centra("Premere INVIO per continuare..."));
     leggiRiga();
 }
 
@@ -194,7 +194,7 @@ void menu1(Sudoku &s)
             const int j = leggiNumero("COLONNA : ", 1, 9, erroreCifra) - 1;
             if (s.getNumber(i, j) != 0)
             {
-                std::println("Posizione occupata");
+                std::println("{}", centra("Posizione occupata"));
                 pausa();
                 break;
             }
@@ -202,7 +202,7 @@ void menu1(Sudoku &s)
             if (s.risolto())
             {
                 s.viewSudoku();
-                std::println("\n\t\tComplimenti, hai risolto il Sudoku!\a");
+                std::println("\n{}\a", centra("Complimenti, hai risolto il Sudoku!"));
                 pausa();
                 return;
             }
@@ -214,7 +214,7 @@ void menu1(Sudoku &s)
             const int j = leggiNumero("COLONNA : ", 1, 9, erroreCifra) - 1;
             if (s.isFixed(i, j))
             {
-                std::println("Numero fisso, non puoi cancellarlo");
+                std::println("{}", centra("Numero fisso, non puoi cancellarlo"));
                 pausa();
             }
             else
@@ -227,7 +227,7 @@ void menu1(Sudoku &s)
         case 4:
             if (!s.resolveSudoku())
             {
-                std::println("\nSoluzione non trovata!");
+                std::println("\n{}", centra("Soluzione non trovata!"));
                 pausa();
             }
             break;
@@ -236,13 +236,13 @@ void menu1(Sudoku &s)
             const std::string nome = leggiNome("Inserisci il nome della partita da salvare\n");
             if (!salvaFile(s, nome + ".su"))
             {
-                std::println("Impossibile salvare la partita");
+                std::println("{}", centra("Impossibile salvare la partita"));
                 pausa();
                 break;
             }
             std::println("");
             progressBar();
-            std::println("\n\n\t\t\tPartita Salvata!\a");
+            std::println("\n\n{}\a", centra("Partita Salvata!"));
             attendi(2s);
             break;
         }
@@ -276,7 +276,7 @@ std::optional<Sudoku> inputSudoku()
     s.fissa();
     if (!s.valida() || s.contaSoluzioni(1) == 0)
     {
-        std::println("Sudoku non valido: nessuna soluzione");
+        std::println("{}", centra("Sudoku non valido: nessuna soluzione"));
         pausa();
         return std::nullopt;
     }
@@ -288,13 +288,13 @@ void apri(const std::string &path)
     auto [esito, s] = caricaFile(path);
     if (esito != Esito::ok)
     {
-        std::println("{}", esito == Esito::assente ? "Impossibile aprire il file" : "File non valido");
+        std::println("{}", centra(esito == Esito::assente ? "Impossibile aprire il file" : "File non valido"));
         pausa();
         return;
     }
     std::println("");
     progressBar();
-    std::println("\n\n\t\t\tPartita Caricata!\a");
+    std::println("\n\n{}\a", centra("Partita Caricata!"));
     attendi(2s);
     menu1(s);
 }
@@ -329,7 +329,7 @@ int main()
             break;
         default:
             std::print("\033[2J\033[H");
-            std::println("Grazie per aver giocato !!! ;-)");
+            std::println("{}", centra("Grazie per aver giocato !!! ;-)"));
             attendi(2s);
             return 0;
         }

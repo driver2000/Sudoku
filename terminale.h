@@ -17,6 +17,11 @@ inline int colonne()
 
 inline int margine(int larghezza) { return std::max(0, (colonne() - larghezza) / 2); }
 
+inline std::string centra(std::string_view testo)
+{
+    return std::string(margine(static_cast<int>(testo.size())), ' ').append(testo);
+}
+
 inline std::string cornice(std::string_view riga)
 {
     std::string r;
