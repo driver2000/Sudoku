@@ -143,18 +143,26 @@ void print()
     }
 }
 
+std::string cornice(std::string_view riga)
+{
+    std::string r;
+    for (char c : riga)
+        r += c == '*' ? "\033[36m*\033[97m" : std::string(1, c);
+    return r;
+}
+
 const std::string sceltaErrata = "Rivedi il menu', hai effettuato una scelta errata";
 
 int menu()
 {
     Sudoku{}.viewSudoku(true);
-    std::println("\n\n\n\t        * * * * * * * M * E * N * U * * * * * * *   ");
-    std::println("\t       *   1 - Gioca con Sudoku predefinito      *  ");
-    std::println("\t      *   2 - Gioca Sudoku generato casualmente   * ");
-    std::println("\t     *   3 - Gioca con un Sudoku creato da te      *");
-    std::println("\t      *   4 - Carica Sudoku salvato               * ");
-    std::println("\t       *   0 - Alla prossima :-)                 *  ");
-    std::println("\t        * * * * * * * * * * * * * * * * * * * * *   ");
+    std::println("{}", cornice("\n\n\n\t        * * * * * * * M * E * N * U * * * * * * *   "));
+    std::println("{}", cornice("\t       *   1 - Gioca con Sudoku predefinito      *  "));
+    std::println("{}", cornice("\t      *   2 - Gioca Sudoku generato casualmente   * "));
+    std::println("{}", cornice("\t     *   3 - Gioca con un Sudoku creato da te      *"));
+    std::println("{}", cornice("\t      *   4 - Carica Sudoku salvato               * "));
+    std::println("{}", cornice("\t       *   0 - Alla prossima :-)                 *  "));
+    std::println("{}", cornice("\t        * * * * * * * * * * * * * * * * * * * * *   "));
     return leggiNumero("\t                     Scegli : ", 0, 4, sceltaErrata);
 }
 
@@ -165,14 +173,14 @@ void menu1(Sudoku &s)
     for (;;)
     {
         s.viewSudoku();
-        std::println("\t\t   **** P * A * R * T * I * T * A **** ");
-        std::println("\t\t  *   1 - Inserisci numero            *");
-        std::println("\t\t  *   2 - Cancella numero             *");
-        std::println("\t\t  *   3 - Riavvia Sudoku              *");
-        std::println("\t\t  *   4 - Soluzione                   *");
-        std::println("\t\t  *   5 - Salva Sudoku                *");
-        std::println("\t\t  *   0 - ..torna al menu' principale *");
-        std::println("\t\t   *********************************** ");
+        std::println("{}", cornice("\t\t   **** P * A * R * T * I * T * A **** "));
+        std::println("{}", cornice("\t\t  *   1 - Inserisci numero            *"));
+        std::println("{}", cornice("\t\t  *   2 - Cancella numero             *"));
+        std::println("{}", cornice("\t\t  *   3 - Riavvia Sudoku              *"));
+        std::println("{}", cornice("\t\t  *   4 - Soluzione                   *"));
+        std::println("{}", cornice("\t\t  *   5 - Salva Sudoku                *"));
+        std::println("{}", cornice("\t\t  *   0 - ..torna al menu' principale *"));
+        std::println("{}", cornice("\t\t   *********************************** "));
         switch (leggiNumero("\t\t              Scegli : ", 0, 5, sceltaErrata))
         {
         case 1:

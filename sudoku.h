@@ -161,9 +161,9 @@ public:
                 if (n == 0)
                     std::print("  ");
                 else if (fissi[i * 9 + j])
-                    std::print("\033[1m{}\033[0m ", n);
+                    std::print("\033[1;93m{}\033[22;97m ", n);
                 else
-                    std::print("{} ", n);
+                    std::print("\033[92m{}\033[97m ", n);
                 if ((j + 1) % 3 == 0)
                     std::print("| ");
             }
